@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAT Study Tracker</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--ink:#172033;--muted:#667085;--line:#e5e9f2;--blue:#315efb;--blue-light:#edf1ff;--green:#16845b;--green-light:#e8f6ef;--orange:#a85b16}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(120deg,#182b62,#315efb);color:white;padding:30px 20px 26px}
+.wrap{max-width:1050px;margin:auto;padding:0 18px}
+h1{font-size:clamp(26px,4vw,36px);margin:0 0 5px;letter-spacing:-.7px}
+header p{margin:0;color:#e2e9ff}
+main{padding:22px 0 48px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.stat,.panel,.day{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.stat{padding:15px 17px}
+.stat small{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+.stat strong{font-size:25px;letter-spacing:-.5px}
+.progress-track{height:8px;background:#e9edf5;border-radius:20px;overflow:hidden;margin-top:10px}
+.progress-fill{height:100%;width:0;background:var(--blue);border-radius:20px;transition:width .2s}
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:18px 0 12px}
+.toolbar h2{font-size:19px;margin:0}
+select,button{font:inherit;border-radius:9px;border:1px solid var(--line);padding:9px 12px;background:white;color:var(--ink)}
+button{cursor:pointer}
+button:hover{border-color:#aab8e9}
+button.primary{background:var(--blue);border-color:var(--blue);color:white}
+button.reset{color:#a33;border-color:#f0d6d6}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px}
+.weekday{text-align:center;color:var(--muted);font-size:12px;font-weight:700;padding:4px 0}
+.day{min-height:145px;padding:11px 10px;display:flex;flex-direction:column;gap:7px}
+.day.done{border-color:#b7e1cc;background:#fbfffc}
+.day-top{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.day-name{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.day-number{font-size:12px;color:var(--muted)}
+.day h3{font-size:13px;line-height:1.3;margin:0}
+.day .detail{font-size:11px;color:var(--muted);line-height:1.35}
+.time{font-size:11px;font-weight:700;color:#34446d;margin-top:auto}
+.checkline{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);cursor:pointer;margin-top:2px}
+.checkline input{accent-color:var(--green);width:15px;height:15px;margin:0}
+.day.done .checkline{color:var(--green);font-weight:600}
+.week-summary{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin:9px 2px 19px}
+.week-summary .mini-track{height:6px;width:100px;background:#e9edf5;border-radius:9px;overflow:hidden}
+.week-summary .mini-fill{height:100%;background:var(--green);width:0}
+.note{font-size:12px;color:var(--muted);margin-top:18px}
+@media(max-width:760px){.calendar{grid-template-columns:repeat(2,minmax(0,1fr))}.weekday{display:none}.day{min-height:132px}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}}
+@media(max-width:420px){.calendar{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.day{min-height:120px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>SAT Study Tracker</h1>
+<p>12-week study calendar · Check off each day as you finish it.</p>
+</div></header>
+<main class="wrap">
+<section class="stats">
+  <div class="stat"><small>Overall progress</small><strong id="percent">0%</strong><div class="progress-track"><div class="progress-fill" id="overallFill"></div></div></div>
+  <div class="stat"><small>Days completed</small><strong id="completed">0 / 84</strong></div>
+  <div class="stat"><small>Current week</small><strong id="weekCount">Week 1 of 12</strong></div>
+</section>
+<div class="toolbar">
+  <h2 id="weekTitle">Week 1</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <select id="weekSelect" aria-label="Choose week"></select>
+    <button id="prev">← Previous</button><button id="next">Next →</button>
+  </div>
+</div>
+<div class="calendar" id="calendar"></div>
+<div class="week-summary"><span id="weekProgress">0 of 7 days completed</span><div class="mini-track"><div class="mini-fill" id="weekFill"></div></div></div>
+<p class="note">Weekday sessions are 60 minutes. Saturdays are full-length practice tests (about 2 hr 14 min). Sundays are for reviewing the test and logging mistakes. Your checkmarks are saved in this browser on this device.</p>
+<div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="reset" id="reset">Reset all progress</button></div>
+</main>
+<script>
+const weeks = [
+[
+["Math","Linear equations in one variable","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Central Ideas and Details","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Linear equations in two variables","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Words in Context","15m lesson · 35m targeted practice · 10m mistake review"],
+["Mixed practice","Introductory Math + Reading & Writing","25m Math · 25m Reading & Writing · 10m review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Linear functions","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Inferences","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Systems of two linear equations","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Command of Evidence: Textual","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Linear inequalities","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Equivalent expressions","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Text Structure and Purpose","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Quadratic equations","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Cross-Text Connections","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Nonlinear equations in one variable","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Nonlinear functions","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Rhetorical Synthesis","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Exponential functions and equations","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Transitions","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Systems of nonlinear equations","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Ratios, rates and proportional relationships","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Command of Evidence: Quantitative","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Percentages and percent change","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Central Ideas and Details","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Units and unit conversions","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Distributions and measures of center","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Words in Context","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Measures of spread","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Inferences","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Scatterplots and two-variable data","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Probability and conditional probability","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Rhetorical Synthesis","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Inference from sample statistics and margin of error","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Transitions","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Observational studies and experiments","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Area and volume","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Text Structure and Purpose","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Lines, angles and triangles","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Cross-Text Connections","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Triangles and right triangles","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Right triangles","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Boundaries and sentence structure","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Right-triangle trigonometry","15m lesson · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Form, Structure and Sense","15m lesson · 35m targeted practice · 10m mistake review"],
+["Math","Circles and circle equations","15m lesson · 35m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Reading & Writing","Boundaries and punctuation","10m review · 40m targeted practice · 10m mistake review"],
+["Math","Algebra mixed practice","10m review · 40m targeted practice · 10m mistake review"],
+["Reading & Writing","Form, Structure and Sense","10m review · 40m targeted practice · 10m mistake review"],
+["Math","Advanced Math mixed practice","10m review · 40m targeted practice · 10m mistake review"],
+["Reading & Writing","Standard English Conventions mixed practice","10m review · 40m targeted practice · 10m mistake review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Algebra and Advanced Math review","10m review · 40m targeted practice · 10m mistake review"],
+["Reading & Writing","Information and Ideas review","10m review · 40m targeted practice · 10m mistake review"],
+["Math","Problem-Solving and Data Analysis review","10m review · 40m targeted practice · 10m mistake review"],
+["Reading & Writing","Craft and Structure review","10m review · 40m targeted practice · 10m mistake review"],
+["Mixed practice","Expression of Ideas + Geometry and Trigonometry","25m Math · 25m Reading & Writing · 10m review"],
+["Practice test","Full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+],
+[
+["Math","Focus on your weakest Math domain","15m review · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Focus on your weakest Reading & Writing domain","15m review · 35m targeted practice · 10m mistake review"],
+["Math","Difficult Algebra and Advanced Math questions","15m review · 35m targeted practice · 10m mistake review"],
+["Reading & Writing","Difficult Reading and grammar questions","15m review · 35m targeted practice · 10m mistake review"],
+["Mixed practice","Timed Math + Reading & Writing practice and formula review","25m Math · 25m Reading & Writing · 10m review"],
+["Practice test","Final full-length SAT practice test","About 2 hr 14 min"],
+["Review","Review Saturday's practice test","15m score analysis · 35m review missed questions · 10m error log"]
+]
+];
+const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const key="satStudyTrackerProgressV1";
+let completed=JSON.parse(localStorage.getItem(key)||"{}");
+let current=0;
+const select=document.getElementById("weekSelect");
+weeks.forEach((_,i)=>{let o=document.createElement("option");o.value=i;o.textContent=`Week ${i+1}`;select.appendChild(o)});
+function save(){localStorage.setItem(key,JSON.stringify(completed));}
+function render(){
+ select.value=current;
+ document.getElementById("weekTitle").textContent=`Week ${current+1}`;
+ const cal=document.getElementById("calendar");cal.innerHTML="";
+ days.forEach(d=>{let h=document.createElement("div");h.className="weekday";h.textContent=d.slice(0,3);cal.appendChild(h)});
+ weeks[current].forEach((item,i)=>{
+  const id=`${current}-${i}`,done=!!completed[id],el=document.createElement("article");
+  el.className="day"+(done?" done":"");
+  const tag=item[0]==="Practice test"?"Practice test":item[0]==="Review"?"Test review":item[0];
+  el.innerHTML=`<div class="day-top"><span class="day-name">${days[i]}</span><span class="day-number">${i+1}/7</span></div><div class="day-name">${tag}</div><h3>${item[1]}</h3><div class="detail">${item[2]}</div><label class="checkline"><input type="checkbox" ${done?"checked":""} aria-label="Mark ${days[i]} complete"><span>${done?"Completed":"Mark complete"}</span></label>`;
+  el.querySelector("input").addEventListener("change",e=>{completed[id]=e.target.checked;save();render()});
+  cal.appendChild(el);
+ });
+ const n=weeks[current].filter((_,i)=>completed[`${current}-${i}`]).length;
+ document.getElementById("weekProgress").textContent=`${n} of 7 days completed`;
+ document.getElementById("weekFill").style.width=(n/7*100)+"%";
+ const total=Object.values(completed).filter(Boolean).length;
+ document.getElementById("completed").textContent=`${total} / 84`;
+ document.getElementById("percent").textContent=Math.round(total/84*100)+"%";
+ document.getElementById("overallFill").style.width=(total/84*100)+"%";
+ const first=Array.from({length:12},(_,i)=>i).find(i=>weeks[i].some((_,d)=>!completed[`${i}-${d}`]));
+ document.getElementById("weekCount").textContent=first===undefined?"Complete!":`Week ${first+1} of 12`;
+ document.getElementById("prev").disabled=current===0;
+ document.getElementById("next").disabled=current===11;
+}
+select.addEventListener("change",e=>{current=Number(e.target.value);render()});
+document.getElementById("prev").addEventListener("click",()=>{current=Math.max(0,current-1);render()});
+document.getElementById("next").addEventListener("click",()=>{current=Math.min(11,current+1);render()});
+document.getElementById("reset").addEventListener("click",()=>{if(confirm("Reset all 12 weeks of progress?")){completed={};save();render()}});
+render();
+</script>
+</body>
+</html>
